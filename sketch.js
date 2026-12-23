@@ -214,51 +214,56 @@ let ROOMS = makeRooms();
 function loadAssets() {
   // 用原生 Image 加载（p5 的 loadImage 在本地 file:// 下偶发失败），异步到达后自动显示
   const load = (path) => { const im = new Image(); im.src = path; return im; };
-  // ① 优先加载开场五幕 + 主菜单 + 结局插画（玩家第一眼就看到的画面），
-  //    线上带宽有限，先把首屏图放进下载队列，避免被后面的动作帧 / 背景图挤到后面
+
+  // —— 第一波（立即请求）：开场五幕 + 主菜单 + 结局插画 + 对话立绘 ——
+  //    这些是玩家第一眼 / 进对话时就要看到的画面，先占住下载队列，
+  //    避免被后面的动作帧、房间背景图挤到后面（线上带宽有限时尤其重要）。
   const INTRO_ARTS = ["sea", "village", "time", "house", "title", "menu", "end"];
   for (const a of INTRO_ARTS) {
     IMG_INTRO[a] = load("assets/intro/" + a + ".png");
   }
-  // ② 对话立绘（portrait，英文文件名避免本地中文路径问题）；年兽用待机图当 BOSS 立绘
   const PORTRAIT_FILE = { "小墨": "xiaomo", "小羽": "xiaoyu", "父亲": "father", "母亲": "mother", "奶奶": "grandma", "年兽": "nian", "门神": "menshen" };
   for (const n in PORTRAIT_FILE) {
     IMG_P[n] = load("assets/portrait/" + PORTRAIT_FILE[n] + ".png");
   }
   // 大黄没有单独的对话立绘，复用动作里的站立坐姿图
   IMG_P["大黄"] = load("assets/action/dahuang_stand.png");
-  // ③ 角色动作帧（action）：站立 / 行走 / 攻击
-  const ACTOR_FILE = { "小墨": "xiaomo", "小羽": "xiaoyu", "大黄": "dahuang" };
-  const ACT_STATE = { "站立": "stand", "行走": "walk", "攻击": "attack" };
-  for (const n in ACTOR_FILE) {
-    for (const s in ACT_STATE) {
-      IMG_A[n + "_" + s] = load("assets/action/" + ACTOR_FILE[n] + "_" + ACT_STATE[s] + ".png");
+
+  // —— 第二波（延后 1 秒再请求）：进游戏后才用得到的动作帧 / 房间背景 / 道具 / BOSS / 小怪 / NPC ——
+  //    先让首屏图把带宽吃掉，这些素材等玩家真正进入玩法场景前再陆续下载，本地打开是秒开，不受影响。
+  const loadWaveB = () => {
+    const ACTOR_FILE = { "小墨": "xiaomo", "小羽": "xiaoyu", "大黄": "dahuang" };
+    const ACT_STATE = { "站立": "stand", "行走": "walk", "攻击": "attack" };
+    for (const n in ACTOR_FILE) {
+      for (const s in ACT_STATE) {
+        IMG_A[n + "_" + s] = load("assets/action/" + ACTOR_FILE[n] + "_" + ACT_STATE[s] + ".png");
+      }
     }
-  }
-  // ④ 房间背景图（bg，文件名与房间 id 一致）
-  const BG_ROOMS = ["bedroom", "parents", "kitchen", "hallway", "living", "yard", "Lstorage", "Rstorage", "road"];
-  for (const id of BG_ROOMS) {
-    IMG_BG[id] = load("assets/bg/" + id + ".png");
-  }
-  // ⑤ 道具图标（items，中文道具名 -> 英文文件名）
-  const ITEM_FILE = {
-    "剪纸窗花": "chuanghua", "守岁红烛": "redcandle", "饺子": "jiaozi",
-    "鞭炮原料": "paperraw", "成品爆竹": "firecracker", "喜羊羊窗花": "xiaohua",
-    "门神福贴": "futie", "狗盆彩蛋": "bowl"
+    const BG_ROOMS = ["bedroom", "parents", "kitchen", "hallway", "living", "yard", "Lstorage", "Rstorage", "road"];
+    for (const id of BG_ROOMS) {
+      IMG_BG[id] = load("assets/bg/" + id + ".png");
+    }
+    const ITEM_FILE = {
+      "剪纸窗花": "chuanghua", "守岁红烛": "redcandle", "饺子": "jiaozi",
+      "鞭炮原料": "paperraw", "成品爆竹": "firecracker", "喜羊羊窗花": "xiaohua",
+      "门神福贴": "futie", "狗盆彩蛋": "bowl"
+    };
+    for (const n in ITEM_FILE) {
+      IMG_ITEM[n] = load("assets/items/" + ITEM_FILE[n] + ".png");
+    }
+    IMG_BOSS["待机"] = IMG_P["年兽"];
+    IMG_BOSS["攻击"] = load("assets/boss/attack.png");
+    IMG_BOSS["受击"] = load("assets/boss/hurt.png");
+    IMG_MON["祟"] = load("assets/monster/chong.png");
+    const NPC_FILE = { "父亲": "father", "奶奶": "grandma", "大黄_趴": "dog_lying" };
+    for (const n in NPC_FILE) {
+      IMG_NPC[n] = load("assets/npc/" + NPC_FILE[n] + ".png");
+    }
   };
-  for (const n in ITEM_FILE) {
-    IMG_ITEM[n] = load("assets/items/" + ITEM_FILE[n] + ".png");
-  }
-  // ⑥ 年兽三姿态（boss）：待机沿用立绘 nian，攻击 / 受击单独存
-  IMG_BOSS["待机"] = IMG_P["年兽"];
-  IMG_BOSS["攻击"] = load("assets/boss/attack.png");
-  IMG_BOSS["受击"] = load("assets/boss/hurt.png");
-  // ⑦ 小怪「祟」形象
-  IMG_MON["祟"] = load("assets/monster/chong.png");
-  // ⑧ 地图 NPC 全身像（npc，中文名 -> 英文文件名）；趴卧大黄是未解锁跟随前的状态
-  const NPC_FILE = { "父亲": "father", "奶奶": "grandma", "大黄_趴": "dog_lying" };
-  for (const n in NPC_FILE) {
-    IMG_NPC[n] = load("assets/npc/" + NPC_FILE[n] + ".png");
+  if (typeof setTimeout === "function") {
+    setTimeout(loadWaveB, 1000);
+  } else {
+    loadWaveB();
   }
 }
 

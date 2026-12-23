@@ -214,14 +214,20 @@ let ROOMS = makeRooms();
 function loadAssets() {
   // 用原生 Image 加载（p5 的 loadImage 在本地 file:// 下偶发失败），异步到达后自动显示
   const load = (path) => { const im = new Image(); im.src = path; return im; };
-  // 对话立绘（portrait，英文文件名避免本地中文路径问题）；年兽用待机图当 BOSS 立绘
+  // ① 优先加载开场五幕 + 主菜单 + 结局插画（玩家第一眼就看到的画面），
+  //    线上带宽有限，先把首屏图放进下载队列，避免被后面的动作帧 / 背景图挤到后面
+  const INTRO_ARTS = ["sea", "village", "time", "house", "title", "menu", "end"];
+  for (const a of INTRO_ARTS) {
+    IMG_INTRO[a] = load("assets/intro/" + a + ".png");
+  }
+  // ② 对话立绘（portrait，英文文件名避免本地中文路径问题）；年兽用待机图当 BOSS 立绘
   const PORTRAIT_FILE = { "小墨": "xiaomo", "小羽": "xiaoyu", "父亲": "father", "母亲": "mother", "奶奶": "grandma", "年兽": "nian", "门神": "menshen" };
   for (const n in PORTRAIT_FILE) {
     IMG_P[n] = load("assets/portrait/" + PORTRAIT_FILE[n] + ".png");
   }
   // 大黄没有单独的对话立绘，复用动作里的站立坐姿图
   IMG_P["大黄"] = load("assets/action/dahuang_stand.png");
-  // 角色动作帧（action）：站立 / 行走 / 攻击
+  // ③ 角色动作帧（action）：站立 / 行走 / 攻击
   const ACTOR_FILE = { "小墨": "xiaomo", "小羽": "xiaoyu", "大黄": "dahuang" };
   const ACT_STATE = { "站立": "stand", "行走": "walk", "攻击": "attack" };
   for (const n in ACTOR_FILE) {
@@ -229,17 +235,12 @@ function loadAssets() {
       IMG_A[n + "_" + s] = load("assets/action/" + ACTOR_FILE[n] + "_" + ACT_STATE[s] + ".png");
     }
   }
-  // 房间背景图（bg，文件名与房间 id 一致）
+  // ④ 房间背景图（bg，文件名与房间 id 一致）
   const BG_ROOMS = ["bedroom", "parents", "kitchen", "hallway", "living", "yard", "Lstorage", "Rstorage", "road"];
   for (const id of BG_ROOMS) {
     IMG_BG[id] = load("assets/bg/" + id + ".png");
   }
-  // 开场五幕插画（intro，文件名与 art 标识一致）
-  const INTRO_ARTS = ["sea", "village", "time", "house", "title", "menu", "end"];
-  for (const a of INTRO_ARTS) {
-    IMG_INTRO[a] = load("assets/intro/" + a + ".png");
-  }
-  // 道具图标（items，中文道具名 -> 英文文件名）
+  // ⑤ 道具图标（items，中文道具名 -> 英文文件名）
   const ITEM_FILE = {
     "剪纸窗花": "chuanghua", "守岁红烛": "redcandle", "饺子": "jiaozi",
     "鞭炮原料": "paperraw", "成品爆竹": "firecracker", "喜羊羊窗花": "xiaohua",
@@ -248,13 +249,13 @@ function loadAssets() {
   for (const n in ITEM_FILE) {
     IMG_ITEM[n] = load("assets/items/" + ITEM_FILE[n] + ".png");
   }
-  // 年兽三姿态（boss）：待机沿用立绘 nian，攻击 / 受击单独存
+  // ⑥ 年兽三姿态（boss）：待机沿用立绘 nian，攻击 / 受击单独存
   IMG_BOSS["待机"] = IMG_P["年兽"];
   IMG_BOSS["攻击"] = load("assets/boss/attack.png");
   IMG_BOSS["受击"] = load("assets/boss/hurt.png");
-  // 小怪「祟」形象
+  // ⑦ 小怪「祟」形象
   IMG_MON["祟"] = load("assets/monster/chong.png");
-  // 地图 NPC 全身像（npc，中文名 -> 英文文件名）；趴卧大黄是未解锁跟随前的状态
+  // ⑧ 地图 NPC 全身像（npc，中文名 -> 英文文件名）；趴卧大黄是未解锁跟随前的状态
   const NPC_FILE = { "父亲": "father", "奶奶": "grandma", "大黄_趴": "dog_lying" };
   for (const n in NPC_FILE) {
     IMG_NPC[n] = load("assets/npc/" + NPC_FILE[n] + ".png");
@@ -264,7 +265,7 @@ function loadAssets() {
 /* ============================ 音频管理 ============================ */
 function audioInit() {
   if (AUD || typeof Audio === "undefined") return;
-  const mk = (src, loop, vol) => { const a = new Audio(src); a.loop = !!loop; a.volume = vol; return a; };
+  const mk = (src, loop, vol) => { const a = new Audio(src); a.loop = !!loop; a.volume = vol; a.preload = "metadata"; return a; };
   AUD = {
     intro:    mk("assets/audio/bgm_intro.wav", true, 1),      // 开场动画音乐《山河在苏醒》
     festival: mk("assets/audio/bgm_festival.wav", true, 1),
@@ -344,6 +345,7 @@ function playVoice(id, li, who) {
   if (!a) {
     a = new Audio("assets/audio/vo_" + id + "_" + li + ".wav");
     a.volume = 0.9;
+    a.preload = "none";
     a.addEventListener("error", () => { a._missing = true; });
     VOICE_AUD[key] = a;
   }

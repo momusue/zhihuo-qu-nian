@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#07070d;overflow:hidden;}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#06060b;}
+</style>
+<script src="p5.min.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<script src="dialogs.js"></script>
+<script src="sketch.js"></script>
+<script>
+// 用法：_preview_room.html?room=living   （临时验收页，验收完删除）
+setTimeout(function () {
+  const qs = new URLSearchParams(location.search);
+  const room = qs.get("room") || "living";
+  const keepLock = qs.get("lock") === "1";   // 加 &lock=1 就不解锁，专门看“封门”效果
+  startGame();
+  while (gameState === "gal") { gal.ci = 9999; galAdvance(); }
+  gameState = "platform";
+  currentRoom = room;
+  for (const k in unlocked) unlocked[k] = !keepLock;
+  monsters = []; battled[room] = true; cleared[room] = true;
+  const r = ROOMS[room];
+  player.x = 480; player.y = 300;
+  if (r.exits.length) {
+    const sp = spawnInDoor(room, r.exits[0].dir);
+    player.x = sp.x; player.y = sp.y;
+  }
+  items.push("剪纸窗花"); items.push("成品爆竹");
+}, 400);
+</script>
+</body>
+</html>
